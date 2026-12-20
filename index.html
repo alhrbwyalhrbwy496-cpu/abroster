@@ -82,7 +82,44 @@ function showAuth(){
 document.getElementById("authPanel").classList.toggle("hidden");
 }
 
-async function signup(){
+async function addProduct(){
+if(!currentUser){
+showAuth();
+document.getElementById("authMessage").textContent =
+"سجّل الدخول أولاً لإضافة منتج.";
+return;
+}
+
+const title = prompt("اسم المنتج:");
+if(!title || !title.trim()) return;
+
+const price = prompt("السعر:");
+if(price === null || price.trim() === "" || !Number.isFinite(Number(price)) || Number(price)<0){
+alert("أدخل سعراً صحيحاً.");
+return;
+}
+
+const country = prompt("الدولة:") || "";
+const description = prompt("وصف المنتج:") || "";
+
+const {error} = await db.from("products").insert({
+title: title.trim(),
+description,
+price: Number(price),
+currency: "USD",
+country,
+image_url: null,
+user_id: currentUser.id
+});
+
+if(error){
+alert("تعذرت إضافة المنتج: " + error.message);
+return;
+}
+
+alert("تمت إضافة المنتج بنجاح.");
+loadProducts();
+}
 const email = document.getElementById("email").value.trim();
 const password = document.getElementById("password").value;
 
