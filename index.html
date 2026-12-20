@@ -1,18 +1,20 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ABROSTER | السوق العالمي</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial;background:#f4f6fa;color:#172033}
-header{background:#142b49;color:white;padding:22px 6%;display:flex;justify-content:space-between;align-items:center}
+header{background:#142b49;color:white;padding:20px 6%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
 .logo{font-size:26px;font-weight:bold;color:#65d6bd}
-.hero{text-align:center;padding:45px 15px;background:#1d4167;color:white}
-.hero h1{font-size:32px}
-input,select,button{padding:13px;border:1px solid #ddd;border-radius:9px;font-size:15px}
+.hero{text-align:center;padding:35px 15px;background:#1d4167;color:white}
 .search{display:flex;max-width:650px;margin:20px auto;gap:8px}
+input,button{padding:13px;border:1px solid #ddd;border-radius:9px;font-size:15px}
+input{max-width:100%}
 .search input{flex:1;min-width:0}
 button{background:#087f70;color:white;border:0;cursor:pointer}
 main{padding:25px 5%}
@@ -21,47 +23,222 @@ main{padding:25px 5%}
 .card img{width:100%;height:150px;object-fit:cover;border-radius:9px}
 .price{color:#087f70;font-weight:bold}
 .add{margin-bottom:20px}
+.panel{background:white;padding:18px;margin:20px auto;max-width:500px;border-radius:12px}
+.panel input{width:100%;margin:6px 0}
 footer{text-align:center;padding:25px;background:#142b49;color:white}
+.hidden{display:none}
+#message{text-align:center;color:#087f70}
 </style>
 </head>
 <body>
+
 <header>
 <div class="logo">ABROSTER</div>
-<div>السوق العالمي</div>
+<div>
+<button id="loginBtn" onclick="showAuth()">دخول / تسجيل</button>
+<button id="logoutBtn" class="hidden" onclick="logout()">خروج</button>
+</div>
 </header>
+
 <section class="hero">
 <h1>اكتشف منتجات العالم</h1>
 <p>اشترِ وبع بسهولة في مكان واحد</p>
 <div class="search">
 <input id="search" placeholder="ابحث عن منتج...">
-<button onclick="showProducts()">بحث</button>
+<button onclick="loadProducts()">بحث</button>
 </div>
 </section>
+
+<section id="authPanel" class="panel hidden">
+<h3>حساب ABROSTER</h3>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+<button onclick="signup()">إنشاء حساب</button>
+<button onclick="login()">تسجيل الدخول</button>
+<p id="authMessage"></p>
+</section>
+
 <main>
 <h2>أحدث المنتجات</h2>
 <button class="add" onclick="addProduct()">＋ أضف منتجك</button>
+<p id="message"></p>
 <div class="products" id="products"></div>
 </main>
+
 <footer>ABROSTER © 2026 - سوق يجمع العالم</footer>
+
 <script>
-let products=[
-{name:"هاتف ذكي",price:"250$",image:"https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=500"},
-{name:"ساعة أنيقة",price:"80$",image:"https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500"},
-{name:"حقيبة عصرية",price:"45$",image:"https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=500"}
-];
-function showProducts(){
-let q=document.getElementById("search").value.toLowerCase();
-document.getElementById("products").innerHTML=products.filter(p=>p.name.toLowerCase().includes(q)).map(p=>`<div class="card"><img src="${p.image}"><h3>${p.name}</h3><p class="price">${p.price}</p></div>`).join("");
+const SUPABASE_URL = "https://rjizlbxmquulrkfsbdgf.supabase.co";
+const SUPABASE_KEY = "sb_publishable_5DaRWhHxzxGWIJL2gxbgww_pRtfCEfH";
+
+const db = window.supabase.createClient(
+SUPABASE_URL,
+SUPABASE_KEY
+);
+
+let currentUser = null;
+
+function showAuth(){
+document.getElementById("authPanel").classList.toggle("hidden");
 }
-function addProduct(){
-let name=prompt("اسم المنتج:");
-if(!name)return;
-let price=prompt("السعر:");
-if(!price)return;
-products.push({name,price:price+"$",image:"https://placehold.co/500x350?text=Product"});
-showProducts();
+
+async function signup(){
+const email = document.getElementById("email").value.trim();
+const password = document.getElementById("password").value;
+
+const {error} = await db.auth.signUp({email,password});
+
+document.getElementById("authMessage").textContent =
+error ? error.message : "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده.";
 }
-showProducts();
+
+async function login(){
+const email = document.getElementById("email").value.trim();
+const password = document.getElementById("password").value;
+
+const {data,error} = await db.auth.signInWithPassword({email,password});
+
+if(error){
+document.getElementById("authMessage").textContent = error.message;
+return;
+}
+
+currentUser = data.user;
+updateAuth();
+document.getElementById("authPanel").classList.add("hidden");
+}
+
+async function logout(){
+await db.auth.signOut();
+currentUser = null;
+updateAuth();
+}
+
+function updateAuth(){
+document.getElementById("loginBtn").classList.toggle("hidden",!!currentUser);
+document.getElementById("logoutBtn").classList.toggle("hidden",!currentUser);
+}
+
+function escapeHTML(value){
+return String(value).replace(/[&<>"']/g, c => ({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+async function loadProducts(){
+const q = document.getElementById("search").value.trim();
+
+const {data,error} = await db
+.from("products")
+.select("*")
+.order("created_at",{ascending:false});
+
+if(error){
+document.getElementById("message").textContent = "تعذر تحميل المنتجات.";
+return;
+}
+
+const filtered = data.filter(p =>
+(p.title || "").toLowerCase().includes(q.toLowerCase())
+);
+
+document.getElementById("products").innerHTML = filtered.map(p => `
+<div class="card">
+${p.image_url ? `<img src="${escapeHTML(p.image_url)}" alt="">` : ""}
+<h3>${escapeHTML(p.title)}</h3>
+<p>${escapeHTML(p.description || "")}</p>
+<p class="price">${p.price || 0} ${escapeHTML(p.currency || "USD")}</p>
+<p>${escapeHTML(p.country || "")}</p>
+</div>
+`).join("");
+
+document.getElementById("message").textContent =
+filtered.length ? "" : "لا توجد منتجات حتى الآن.";
+}
+
+async function addProduct(){
+if(!currentUser){
+showAuth();
+document.getElementById("authMessage").textContent =
+"سجّل الدخول أولاً لإضافة منتج.";
+return;
+}
+
+const title = prompt("اسم المنتج:");
+if(!title) return;
+
+const price = prompt("السعر:");
+if(price === null || price.trim() === "" || !Number.isFinite(Number(price)) || Number(price)<0){
+alert("أدخل سعرًا صحيحًا.");
+return;
+}
+
+const country = prompt("الدولة:") || "";
+const description = prompt("وصف المنتج:") || "";
+
+const fileInput = document.createElement("input");
+fileInput.type = "file";
+fileInput.accept = "image/*";
+
+fileInput.onchange = async () => {
+let image_url = null;
+const file = fileInput.files[0];
+
+if(file){
+if(file.size > 5 * 1024 * 1024){
+alert("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");
+return;
+}
+
+const path = currentUser.id + "/" + crypto.randomUUID() + "-" + file.name;
+
+const {error:uploadError} = await db.storage
+.from("product-images")
+.upload(path,file);
+
+if(uploadError){
+alert("تعذر رفع الصورة: " + uploadError.message);
+return;
+}
+
+image_url = db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+}
+
+const {error} = await db.from("products").insert({
+title,
+description,
+price:Number(price),
+currency:"USD",
+country,
+image_url,
+user_id:currentUser.id
+});
+
+if(error){
+alert("تعذرت إضافة المنتج: " + error.message);
+return;
+}
+
+alert("تمت إضافة المنتج بنجاح.");
+loadProducts();
+};
+
+fileInput.click();
+}
+
+async function init(){
+const {data} = await db.auth.getSession();
+currentUser = data.session?.user || null;
+updateAuth();
+loadProducts();
+
+db.auth.onAuthStateChange((_event,session)=>{
+currentUser = session?.user || null;
+updateAuth();
+});
+}
+
+init();
 </script>
 </body>
-</
+</html>
